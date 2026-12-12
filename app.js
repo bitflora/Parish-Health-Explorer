@@ -137,7 +137,6 @@
       document.documentElement.setAttribute("data-theme", mode);
       var dark = mode === "dark";
       btn.setAttribute("aria-pressed", dark ? "true" : "false");
-      btn.textContent = dark ? "☀️ Light" : "🌙 Dark";
     }
     btn.addEventListener("click", function () {
       var next = document.documentElement.getAttribute("data-theme") === "dark"
@@ -297,6 +296,15 @@
     return c;
   }
 
+  function householdMetric(label, percent, households) {
+    if (isNum(percent) && isNum(households)) {
+      return metric(label, pct(percent) + " (" + count(households) + ")", null);
+    }
+    if (isNum(percent)) return metric(label, pct(percent), null);
+    if (isNum(households)) return metric(label, count(households), null);
+    return null;
+  }
+
   function renderScorecard(p) {
     var box = document.getElementById("scorecard");
     document.getElementById("lookupEmpty").hidden = true;
@@ -341,6 +349,7 @@
     ]));
 
     // --- balance sheet
+    var noCashBurn = isNum(p.avg_net_3yr) && p.avg_net_3yr >= 0;
     grid.appendChild(card("What it owns and owes", [
       metric("Unrestricted cash and savings", money(p.unrestricted_cash_savings),
         "what the parish can actually spend"),
@@ -348,7 +357,9 @@
         "cannot be freely spent"),
       metric("Debt (bills due plus loans)", money(p.net_debt), null),
       metric("Months of runway", months(p.months_of_runway),
-        vsMedian("months_of_runway", months)),
+        isNum(p.months_of_runway) ? vsMedian("months_of_runway", months)
+          : noCashBurn ? "No average cash burn over the past three years"
+          : "Data unavailable to estimate runway"),
       metric("Deferred maintenance", money(p.deferred_maintenance),
         isNum(p.deferred_maintenance)
           ? (p.evaluation_report_date
@@ -379,24 +390,21 @@
     ]));
 
     // --- where parishioners live
-    grid.appendChild(card("Where its parishioners live", isNum(p.within_parish_pct)
-      ? [
-        metric("Within the parish's own territory",
+    var hasTerritory = isNum(p.within_parish_pct);
+    grid.appendChild(card("Where its parishioners live", [
+      hasTerritory
+        ? metric("Within the parish's own territory",
           pct(p.within_parish_pct) + " (" + count(p.within_parish_count) + ")",
-          vsMedian("within_parish_pct", pct)),
-        metric("Within the wider planning-area region",
-          pct(p.within_region_pct) + " (" + count(p.within_region_count) + ")", null),
-        metric("Outside the region",
-          pct(p.outside_region_pct) + " (" + count(p.outside_region_count) + ")", null),
-        el("p", "metric__note",
-          "Share of this parish's own registered households living inside its "
-          + "territorial boundary versus farther out."),
-      ]
-      : [
-        el("p", "metric__note",
+          vsMedian("within_parish_pct", pct))
+        : el("p", "metric__note",
           "No territorial boundary — this is a national or personal parish, "
           + "shrine, or mission, so registrants aren't tied to a home territory."),
-      ]));
+      householdMetric("Within the wider planning-area region", p.within_region_pct, p.within_region_count),
+      householdMetric("Outside the region", p.outside_region_pct, p.outside_region_count),
+      hasTerritory ? el("p", "metric__note",
+        "Share of this parish's own registered households living inside its "
+        + "territorial boundary versus farther out.") : null,
+    ]));
 
     // --- decade change
     grid.appendChild(card("Change over the decade (2015–2024)", [
@@ -412,16 +420,16 @@
 
     // --- at-risk flags, as an explicit checklist rather than a grade
     var runwayKnown = p.low_runway_flag !== null && p.low_runway_flag !== undefined;
-    var runwayPositiveNet = !runwayKnown && isNum(p.avg_net_3yr) && p.avg_net_3yr >= 0;
+    var runwayNoBurn = !runwayKnown && noCashBurn;
     var flags = [
       ["Ran a deficit in FY24/25", p.deficit_flag],
       ["Three-year net trend is worsening", p.net_worsening_flag],
       ["More funerals than baptisms",
         isNum(p.funerals) && isNum(p.baptisms) ? p.funerals > p.baptisms : null],
       ["Fills fewer than 30% of its seats", p.low_utilization_flag],
-      ["Under five years of cash", runwayPositiveNet ? false : p.low_runway_flag,
-        runwayPositiveNet
-          ? "no — its 3-year average net is positive, so there's no cash burn to measure a runway against"
+      ["Under five years of cash", runwayNoBurn ? false : p.low_runway_flag,
+        runwayNoBurn
+          ? "no — its three-year average net is zero or positive, so there's no average cash burn"
           : null],
     ];
     var list = el("ul", "flag-list");
