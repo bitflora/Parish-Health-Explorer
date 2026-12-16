@@ -81,7 +81,9 @@
   function keyOf(p) { return p.planning_area + "|" + p.parish_name; }
 
   function normalize(s) {
-    return (s || "").toLowerCase()
+    // Fold accents first ("André" -> "andre") so readers can type plain letters.
+    return (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
       .replace(/[^a-z0-9 ]+/g, " ")
       .replace(/\bst\b|\bste\b/g, "saint")
       .replace(/\bss\b/g, "saints")

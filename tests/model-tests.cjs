@@ -49,7 +49,7 @@ async function openExplorer(parishes) {
   await new Promise(setImmediate);
   assert.equal(elements.get("loading").hidden, true, elements.get("loading").textContent);
 
-  return function readCard(parish) {
+  function readCard(parish) {
     const search = elements.get("parishSearch");
     search.value = parish.parish_name + " " + parish.planning_area;
     search.listeners.input();
@@ -71,7 +71,16 @@ async function openExplorer(parishes) {
     }));
     const raised = list.children.filter((item) => item.className.split(" ").includes("flag--yes")).length;
     return { flags, raised, summary: summary.children[1].textContent };
+  }
+
+  // Names offered in the search listbox for what a reader types.
+  readCard.search = function (query) {
+    const search = elements.get("parishSearch");
+    search.value = query;
+    search.listeners.input();
+    return elements.get("parishListbox").children.map((item) => item.children[0].textContent);
   };
+  return readCard;
 }
 
 function below(value, threshold) {
@@ -136,4 +145,13 @@ test("zero baptisms and unknown runway remain distinct from ties and no cash bur
   assert.equal(second.flags["More funerals than baptisms"], "yes");
   assert.equal(second.flags["Under five years of cash"], "not known");
   assert.equal(second.summary, "1 of 5");
+});
+
+test("search finds accented parish names when typed without accents", async () => {
+  const readCard = await openExplorer(data.parishes);
+  const name = "St. Andr\u00e9 Bessette Parish";
+  assert.ok(data.parishes.some((p) => p.parish_name === name), name + " not in data");
+  for (const query of ["andre bessette", "St Andre Bessette", "saint andré", "  ANDRE  "]) {
+    assert.ok(readCard.search(query).includes(name), JSON.stringify(query) + " should offer " + name);
+  }
 });
