@@ -317,7 +317,7 @@
     var h = el("h2", null, p.parish_name);
     head.appendChild(h);
     var where = el("p", "scorecard__where",
-      (p.city ? p.city + " · " : "") + "Planning area " +
+      (p.city ? p.city + " · " : "") + "Workbook planning area " +
       p.planning_area.replace("PA", ""));
     head.appendChild(where);
     box.appendChild(head);
@@ -454,7 +454,14 @@
     grid.appendChild(risk);
 
     // --- planning-area context
-    grid.appendChild(card("Its planning area (" + p.planning_area + ")", [
+    var round2 = el("p", "metric__note",
+      "Area groups here follow the published parish workbooks. Some parishes are "
+      + "grouped differently in the Round 2 drafts; see the archdiocese's ");
+    var round2Link = el("a", null, "planning areas list");
+    round2Link.href = "https://restructuring.aod.org/planning-areas";
+    round2.appendChild(round2Link);
+    round2.appendChild(document.createTextNode("."));
+    grid.appendChild(card("Its workbook planning area (" + p.planning_area + ")", [
       metric("Catholic households", pct(p.pct_households_catholic), null),
       metric("Median household income", money(p.median_household_income), null),
       metric("Median age", isNum(p.median_age) ? p.median_age.toFixed(1) : "—", null),
@@ -464,6 +471,7 @@
         signedPct(p.catholic_hh_change_pct_since_2010), null),
       el("p", "metric__note",
         "Demographics describe the whole planning area, not this parish alone."),
+      round2,
     ]));
 
     box.appendChild(grid);

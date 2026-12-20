@@ -6,8 +6,8 @@
   <title>Parish Health Explorer — Archdiocese of Detroit</title>
   <meta name="description"
         content="Look up the finances, attendance and sacramental trends of any of the 209 parishes of the Archdiocese of Detroit, from the archdiocese's own published restructuring workbooks." />
-  <link rel="stylesheet" href="styles.css?v=1" />
-  <script src="app.js?v=1" defer></script>
+  <link rel="stylesheet" href="styles.css?v=2" />
+  <script src="app.js?v=2" defer></script>
   <!-- Anonymous, cookieless usage counts (GoatCounter). -->
   <script data-goatcounter="https://epzmckee.goatcounter.com/count"
           async src="//gc.zgo.at/count.js"></script>
@@ -86,7 +86,7 @@
         <h2 class="filters__title">Filter</h2>
         <div class="filters__row">
           <div class="control">
-            <label for="filterArea">Planning area</label>
+            <label for="filterArea">Workbook planning area</label>
             <select id="filterArea"><option value="">All areas</option></select>
           </div>
           <div class="control">
@@ -141,11 +141,15 @@
 
     <!-- ----------------------------------------------- planning areas -->
     <section id="panel-areas" class="panel" role="tabpanel" aria-labelledby="tab-areas" hidden>
-      <h2>The 15 planning areas compared</h2>
+      <h2>The 15 workbook planning areas compared</h2>
       <p class="panel__intro">
-        The archdiocese groups its parishes into 15 planning areas. Restructuring
-        decisions are made area by area, so this is the level at which a parish's
-        neighbours matter.
+        The archdiocese's published parish workbooks group its parishes into 15
+        planning areas, and every comparison here uses those workbook groups.
+        Restructuring decisions are made area by area, so this is the level at which a
+        parish's neighbours matter. Some parishes are grouped differently in the
+        Round 2 draft models; the archdiocese's
+        <a href="https://restructuring.aod.org/planning-areas">planning areas list</a>
+        shows where each one is discussed.
       </p>
       <div id="areaCharts" class="area-charts"></div>
       <div class="table-scroll" role="region" aria-label="Planning areas table" tabindex="0">
