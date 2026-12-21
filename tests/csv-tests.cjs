@@ -22,6 +22,12 @@ class Element {
   appendChild(child) { this.children.push(child); }
   removeChild(child) { this.children.splice(this.children.indexOf(child), 1); }
   addEventListener(name, listener) { this.events[name] = listener; }
+  // The table's sort code looks up header buttons to keep keyboard focus.
+  querySelectorAll(selector) {
+    assert.equal(selector, ".sort-button");
+    return this.children.flatMap((cell) => cell.children);
+  }
+  focus() {}
 }
 
 async function openTable(parishes) {
@@ -45,7 +51,8 @@ async function openTable(parishes) {
   const source = fs.readFileSync(path.join(__dirname, "../app.js"), "utf8");
   const data = { parishes, meta: { planning_areas: [], parish_count: parishes.length } };
   vm.runInNewContext(source, {
-    document, window: {}, Blob, URL,
+    document, window: { addEventListener() {}, location: { href: "https://example.test/", hash: "" },
+      history: { replaceState() {} } }, Blob, URL,
     fetch: async () => ({ ok: true, json: async () => data }),
   }, { filename: "app.js" });
   document.events.DOMContentLoaded();

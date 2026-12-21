@@ -30,7 +30,7 @@ class Element {
   }
 }
 
-async function openExplorer(parishes) {
+async function openExplorer(parishes, hash = "") {
   const elements = new Map();
   const document = new Element();
   document.documentElement = new Element();
@@ -41,8 +41,19 @@ async function openExplorer(parishes) {
     return elements.get(id);
   };
   const source = fs.readFileSync(path.join(__dirname, "../app.js"), "utf8");
+  const page = "https://example.test/parish/?ref=note";
+  const window = {
+    listeners: {},
+    addEventListener(event, listener) { this.listeners[event] = listener; },
+    location: { href: page + hash, hash },
+    history: { replaceState(state, title, address) {
+      window.location = { href: address, hash: address.slice(address.split("#")[0].length) };
+    } },
+  };
+  const copied = [];
+  const navigator = { clipboard: { writeText: async (text) => { copied.push(text); } } };
   vm.runInNewContext(source, {
-    document, window: {},
+    document, window, navigator,
     fetch: async () => ({ ok: true, json: async () => ({ meta: data.meta, parishes }) }),
   }, { filename: "app.js" });
   document.listeners.DOMContentLoaded();
@@ -79,6 +90,15 @@ async function openExplorer(parishes) {
     search.value = query;
     search.listeners.input();
     return elements.get("parishListbox").children.map((item) => item.children[0].textContent);
+  };
+  readCard.window = window;
+  readCard.elements = elements;
+  readCard.copied = copied;
+  readCard.shown = () => elements.get("scorecard").hidden === false
+    ? [...elements.get("scorecard").descendants()].slice(1, 3).map((node) => node.textContent) : null;
+  readCard.goTo = (nextHash) => {
+    window.location = { href: page + nextHash, hash: nextHash };
+    window.listeners.hashchange();
   };
   return readCard;
 }
@@ -154,4 +174,40 @@ test("search finds accented parish names when typed without accents", async () =
   for (const query of ["andre bessette", "St Andre Bessette", "saint andré", "  ANDRE  "]) {
     assert.ok(readCard.search(query).includes(name), JSON.stringify(query) + " should offer " + name);
   }
+});
+
+test("a parish link opens that parish's own scorecard, and other fragments do not", async () => {
+  const where = (p) => (p.city ? p.city + " \u00b7 " : "") + "Workbook planning area " + p.planning_area.replace("PA", "");
+  const novi = data.parishes.find((p) => p.parish_name === "Holy Family Parish" && p.city === "Novi");
+  const linked = await openExplorer(data.parishes, "#parish=" + novi.parish_code);
+  assert.deepEqual(linked.shown(), [novi.parish_name, where(novi)]);
+  for (const p of data.parishes) {
+    linked.goTo("#parish=" + p.parish_code);
+    assert.deepEqual(linked.shown(), [p.parish_name, where(p)], p.parish_code);
+  }
+  const last = linked.shown();
+  linked.goTo("#main");
+  assert.deepEqual(linked.shown(), last, "the skip link keeps the scorecard");
+  for (const bad of ["#parish=", "#parish=99999", "#parish=%E0%A4%A", "#parish=Holy%20Family", "#parish=" + novi.parish_code + "0"]) {
+    linked.goTo("#parish=" + novi.parish_code);
+    linked.goTo(bad);
+    assert.equal(linked.shown(), null, bad + " shows the normal lookup");
+    const fresh = await openExplorer(data.parishes, bad);
+    assert.ok(!fresh.shown(), bad + " on first load");
+  }
+});
+
+test("choosing, copying and clearing keep the address in step", async () => {
+  const novi = data.parishes.find((p) => p.parish_name === "Holy Family Parish" && p.city === "Novi");
+  const readCard = await openExplorer(data.parishes);
+  const link = "https://example.test/parish/?ref=note#parish=" + novi.parish_code;
+  readCard(novi);
+  assert.equal(readCard.window.location.href, link);
+  const button = [...readCard.elements.get("scorecard").descendants()].find((node) => node.textContent === "Copy link");
+  button.listeners.click();
+  await new Promise(setImmediate);
+  assert.deepEqual(readCard.copied, [link]);
+  readCard.elements.get("searchClear").listeners.click();
+  assert.equal(readCard.window.location.href, "https://example.test/parish/?ref=note");
+  assert.equal(readCard.shown(), null);
 });

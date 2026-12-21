@@ -24,6 +24,9 @@ or city name and go.
 - **About the numbers**: what each measure means, exactly what the warning
   flags do and don't tell you, and where the data could be imperfect.
 
+To share one parish's scorecard, open it and choose **Copy link**, or copy the
+page address. The link carries only the parish code from its workbook.
+
 ## Checking the CSV download
 
 Run `node tests/csv-tests.cjs` from the repository root. The test exercises the

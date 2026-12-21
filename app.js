@@ -219,11 +219,48 @@
     if (opt.scrollIntoView) opt.scrollIntoView({ block: "nearest" });
   }
 
+  // A scorecard's address ends in #parish=<parish_code>. Names repeat across
+  // the archdiocese, so only an exact code match opens a scorecard.
+  var PARISH_HASH = "#parish=";
+
+  function parishFromHash(hash) {
+    if (hash.indexOf(PARISH_HASH) !== 0) return null;
+    var code;
+    try { code = decodeURIComponent(hash.slice(PARISH_HASH.length)); }
+    catch (err) { return null; }
+    return DATA.parishes.filter(function (p) { return p.parish_code === code; })[0] || null;
+  }
+
+  function pageAddress() { return window.location.href.split("#")[0]; }
+
+  function parishAddress(p) {
+    return pageAddress() + PARISH_HASH + encodeURIComponent(p.parish_code);
+  }
+
+  function clearScorecard() {
+    document.getElementById("parishSearch").value = "";
+    document.getElementById("searchClear").hidden = true;
+    closeListbox();
+    document.getElementById("scorecard").hidden = true;
+    document.getElementById("lookupEmpty").hidden = false;
+  }
+
+  // Other fragments, such as the skip link's #main, leave the page alone.
+  function openFromHash() {
+    var hash = window.location.hash || "";
+    if (hash.indexOf(PARISH_HASH) !== 0) return;
+    selectTab("lookup", false);
+    var p = parishFromHash(hash);
+    if (p) choose(p);
+    else clearScorecard();
+  }
+
   function choose(p) {
     document.getElementById("parishSearch").value = p.parish_name;
     document.getElementById("searchClear").hidden = false;
     closeListbox();
     renderScorecard(p);
+    window.history.replaceState(null, "", parishAddress(p));
     trackEvent("view-parish", "Parish scorecard viewed");
   }
 
@@ -265,11 +302,8 @@
     });
 
     clear.addEventListener("click", function () {
-      input.value = "";
-      clear.hidden = true;
-      closeListbox();
-      document.getElementById("scorecard").hidden = true;
-      document.getElementById("lookupEmpty").hidden = false;
+      clearScorecard();
+      window.history.replaceState(null, "", pageAddress());
       input.focus();
     });
   }
@@ -307,6 +341,18 @@
     return null;
   }
 
+  function copyLink(p, status) {
+    function failed() {
+      status.textContent = "Couldn't copy. This parish's link is in your browser's address bar.";
+      window.history.replaceState(null, "", parishAddress(p));
+    }
+    status.textContent = "";
+    if (!navigator.clipboard) { failed(); return; }
+    navigator.clipboard.writeText(parishAddress(p)).then(function () {
+      status.textContent = "Link copied.";
+    }, failed);
+  }
+
   function renderScorecard(p) {
     var box = document.getElementById("scorecard");
     document.getElementById("lookupEmpty").hidden = true;
@@ -320,6 +366,15 @@
       (p.city ? p.city + " · " : "") + "Workbook planning area " +
       p.planning_area.replace("PA", ""));
     head.appendChild(where);
+    var shareRow = el("p", "scorecard__share");
+    var copy = el("button", "button", "Copy link");
+    copy.type = "button";
+    var copied = el("span", "scorecard__copied");
+    copied.setAttribute("role", "status");
+    copy.addEventListener("click", function () { copyLink(p, copied); });
+    shareRow.appendChild(copy);
+    shareRow.appendChild(copied);
+    head.appendChild(shareRow);
     box.appendChild(head);
 
     var grid = el("div", "card-grid");
@@ -718,6 +773,8 @@
     initRankings();
     renderAreas();
     selectTab("lookup", false);
+    openFromHash();
+    window.addEventListener("hashchange", openFromHash);
   }
 
   function fail(msg) {
